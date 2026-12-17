@@ -32,7 +32,7 @@
       { "line": "TWL", "station": "LAK", "platform": "1" },
       { "line": "TWL", "station": "KWF", "platform": "1" },
       { "line": "TWL", "station": "KWH", "platform": "2" },
-      { "line": "TWL", "station": "KWF", "platform": "2" },
+      { "line": "TWL", "station": "KWF", "platform": "2" }
     ]
   }
 ]

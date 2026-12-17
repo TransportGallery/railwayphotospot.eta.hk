@@ -188,24 +188,38 @@ function renderStationGrid() {
 }
 async function loadSelectedStation() {
   const name=LINES[selectedStationLine].stations[selectedStation];
-  stationMode.innerHTML=`<button class="back-button" type="button">← Choose another station</button><div class="summary"><div><p>${escapeHtml(LINES[selectedStationLine].name)} line</p><h2>${escapeHtml(name)}</h2></div></div><div id="station-eta">${loadingMarkup()}</div>`;
+  stationMode.innerHTML=`<button class="back-button" type="button">← Choose another station</button><div class="summary"><div><p>Selected station</p><h2>${escapeHtml(name)}</h2></div></div><div id="station-eta">${loadingMarkup()}</div>`;
   stationMode.querySelector(".back-button").addEventListener("click",renderStationGrid);
-  try {
-    const data=await fetchSchedule(selectedStationLine,selectedStation);
-    const record=data.data?.[`${selectedStationLine}-${selectedStation}`]||data.data?.[Object.keys(data.data||{}).find(key=>key.endsWith(`-${selectedStation}`))];
-    const target=stationMode.querySelector("#station-eta");
-    target.innerHTML="";
-    if(!record) { target.innerHTML=`<div class="empty-state">No arrivals found.</div>`; return; }
+  const matchingLines=Object.entries(LINES).filter(([,line])=>Object.hasOwn(line.stations,selectedStation));
+  const target=stationMode.querySelector("#station-eta");
+  const responses=await Promise.allSettled(matchingLines.map(async ([lineCode])=>({
+    lineCode,
+    data:await fetchSchedule(lineCode,selectedStation)
+  })));
+  target.innerHTML="";
+  let hasData=false;
+  const failures=responses.filter(response=>response.status==="rejected");
+
+  responses.forEach(response=>{
+    if(response.status==="rejected") return;
+    const {lineCode,data}=response.value;
+    const record=data.data?.[`${lineCode}-${selectedStation}`]||data.data?.[Object.keys(data.data||{}).find(key=>key.endsWith(`-${selectedStation}`))];
+    if(!record) return;
+
     ["UP","DOWN"].forEach(direction=>{
       const trains=(record[direction]||[]).map(train=>({...train,minutes:minutesUntil(train.time)}));
       if(!trains.length) return;
+      hasData=true;
       const group=document.createElement("div");
       group.className="station-result";
-      group.innerHTML=`<h3>${direction==="UP"?"UP":"DOWN"} <span>${trains.length} trains</span></h3>${trainRows(trains,selectedStationLine)}`;
+      group.innerHTML=`<h3>${escapeHtml(LINES[lineCode].name)} · ${direction==="UP"?"UP":"DOWN"} <span>${trains.length} trains</span></h3>${trainRows(trains,lineCode)}`;
       target.append(group);
     });
-  } catch(error) {
-    stationMode.querySelector("#station-eta").innerHTML=`<div class="error-state"><h2>Schedule unavailable</h2><p>${escapeHtml(error.message)}</p></div>`;
+  });
+
+  if(!hasData) {
+    const failure=failures[0]?.reason;
+    target.innerHTML=`<div class="empty-state">${failure?`<strong>Schedule unavailable</strong><br>${escapeHtml(failure.message)}`:"No arrivals found at this station."}</div>`;
   }
 }
 

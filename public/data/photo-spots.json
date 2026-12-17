@@ -1,1 +1,23 @@
-[]
+[
+  {
+    "id": "lai-king-north-junction",
+    "name": "荔景站以北交匯處",
+    "region": "New Territories",
+    "area": "近荔景邨明景樓",
+    "latitude": 22.35016,
+    "longitude": 114.125975,
+    "description": "荃灣路與荔景邨之間斜坡頂，可經荔景站C出口",
+    "platforms": [
+      { "line": "TWL", "station": "LAK", "platform": "1" },
+      { "line": "TWL", "station": "KWF", "platform": "1" },
+      { "line": "TWL", "station": "KWF", "platform": "2" },
+      { "line": "TWL", "station": "LAK", "platform": "2" },
+      { "line": "TCL", "station": "LAK", "platform": "3" },
+      { "line": "TCL", "station": "TSY", "platform": "3" },
+      { "line": "TCL", "station": "TSY", "platform": "4" },
+      { "line": "TCL", "station": "LAK", "platform": "4" },
+      { "line": "AEL", "station": "TSY", "platform": "1" },
+      { "line": "AEL", "station": "TSY", "platform": "2" }
+    ]
+  }
+]

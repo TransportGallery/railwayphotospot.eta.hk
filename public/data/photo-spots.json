@@ -1,7 +1,7 @@
 [
   {
-    "id": "lai-king-north-junction",
-    "name": "荔景站以北交匯處",
+    "id": "lai-king-north-flyover",
+    "name": "荔景站以北高架橋",
     "region": "New Territories",
     "area": "近荔景邨明景樓",
     "latitude": 22.35016,
@@ -18,6 +18,21 @@
       { "line": "TCL", "station": "LAK", "platform": "4" },
       { "line": "AEL", "station": "TSY", "platform": "1" },
       { "line": "AEL", "station": "TSY", "platform": "2" }
+    ]
+  },
+  {
+    "id": "kwai-fong-south",
+    "name": "葵芳站南面",
+    "region": "New Territories",
+    "area": "葵芳站以南之一段高架橋",
+    "latitude": 22.356110,
+    "longitude": 114.127240,
+    "description": "從葵芳站1號月台尾或2號月台頭向車站南面",
+    "platforms": [
+      { "line": "TWL", "station": "LAK", "platform": "1" },
+      { "line": "TWL", "station": "KWF", "platform": "1" },
+      { "line": "TWL", "station": "KWH", "platform": "2" },
+      { "line": "TWL", "station": "KWF", "platform": "2" },
     ]
   }
 ]

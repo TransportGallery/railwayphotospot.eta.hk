@@ -17,9 +17,6 @@ concurrency:
 
 jobs:
   deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
       - name: Download repository source
@@ -42,6 +39,8 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: ./source/public
+      - name: Wait for artifact availability
+        run: sleep 10
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

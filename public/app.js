@@ -23,6 +23,7 @@ let selectedStation = null;
 let photoSpots = [];
 let selectedSpot = null;
 let spotGroupBy = "region";
+let spotLoadError = "";
 let leafletMap = null;
 let leafletMarkers = [];
 
@@ -57,10 +58,20 @@ function showMode(next) {
 }
 
 async function fetchSchedule(line,station) {
-  const response = await fetch(`/api/schedule?line=${encodeURIComponent(line)}&sta=${encodeURIComponent(station)}`,{cache:"no-store"});
-  const data = await response.json();
-  if(!response.ok) throw new Error(data.error || "Unable to load schedule");
-  return data;
+  const url = new URL("https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php");
+  url.searchParams.set("line", line);
+  url.searchParams.set("sta", station);
+  try {
+    const response = await fetch(url,{cache:"no-store"});
+    const data = await response.json();
+    if(!response.ok) throw new Error(data.error || `MTR API returned HTTP ${response.status}`);
+    return data;
+  } catch(error) {
+    if(error instanceof TypeError) {
+      throw new Error("The browser could not access the MTR API. Check the network or whether the API allows cross-origin requests (CORS).");
+    }
+    throw error;
+  }
 }
 function extractTrains(data,line,station,direction) {
   const record = data.data?.[`${line}-${station}`] || data.data?.[Object.keys(data.data||{}).find(key=>key.endsWith(`-${station}`))];
@@ -98,6 +109,7 @@ async function loadLineStations() {
   const responses=await Promise.allSettled(stations.map(async ([code,name])=>({code,name,data:await fetchSchedule(selectedLine,code)})));
   results.innerHTML="";
   let hasData=false;
+  const failures=responses.filter(response=>response.status==="rejected");
   responses.forEach((response,index)=>{
     if(response.status==="rejected") return;
     const {code,name,data}=response.value;
@@ -109,7 +121,14 @@ async function loadLineStations() {
     station.innerHTML=`<h3>${escapeHtml(name)} <span>${escapeHtml(code)}</span></h3>${trainRows(trains,selectedLine)}`;
     results.append(station);
   });
-  if(!hasData) results.innerHTML=`<div class="empty-state">No arrivals found for this direction.</div>`;
+  if(!hasData) {
+    const failure=failures[0]?.reason;
+    results.innerHTML=`<div class="empty-state">${failure?`<strong>Schedule unavailable</strong><br>${escapeHtml(failure.message)}`:"No arrivals found for this direction."}</div>`;
+    return;
+  }
+  if(failures.length) {
+    results.insertAdjacentHTML("afterbegin",`<p class="api-warning">Some station schedules could not be loaded.</p>`);
+  }
 }
 
 function renderStationLineHome() {
@@ -154,9 +173,14 @@ async function loadSelectedStation() {
 async function renderSpotHome() {
   spotMode.innerHTML=loadingMarkup("Loading photo spots");
   try {
-    const response=await fetch("/api/spots",{cache:"no-store"});
+    const response=await fetch("./data/photo-spots.json",{cache:"no-store"});
+    if(!response.ok) throw new Error(`Photo spot data returned HTTP ${response.status}`);
     photoSpots=await response.json();
-  } catch { photoSpots=[]; }
+    spotLoadError="";
+  } catch(error) {
+    photoSpots=[];
+    spotLoadError=error.message;
+  }
   spotMode.innerHTML=`<div class="spot-layout"><aside class="spot-sidebar"><div class="panel"><h2 class="section-title">Photo spots</h2><div class="direction-bar spot-grouping" aria-label="Group photo spots"><button class="direction-button ${spotGroupBy==="region"?"active":""}" data-spot-group="region" type="button">By region</button><button class="direction-button ${spotGroupBy==="line"?"active":""}" data-spot-group="line" type="button">By railway line</button></div><div id="spot-list"></div></div></aside><div class="map" id="spot-map"></div></div>`;
   spotMode.querySelectorAll("[data-spot-group]").forEach(button=>button.addEventListener("click",()=>{
     spotGroupBy=button.dataset.spotGroup;
@@ -169,7 +193,10 @@ async function renderSpotHome() {
 function renderSpotList() {
   const list=document.querySelector("#spot-list");
   const regions=["Hong Kong","Kowloon","New Territories"];
-  if(!photoSpots.length) { list.innerHTML=`<div class="empty-state">No photo spots added yet.</div>`; return; }
+  if(!photoSpots.length) {
+    list.innerHTML=`<div class="empty-state">${spotLoadError?`Unable to load photo spots: ${escapeHtml(spotLoadError)}`:"No photo spots added yet."}</div>`;
+    return;
+  }
   list.innerHTML="";
   const groups=spotGroupBy==="region"
     ? regions.map(region=>({key:region,label:region,spots:photoSpots.filter(spot=>spot.region===region)}))
@@ -226,6 +253,7 @@ async function selectSpot(spot) {
   const target=document.querySelector("#spot-eta");
   const responses=await Promise.allSettled(spot.platforms.map(async platform=>({platform,data:await fetchSchedule(platform.line,platform.station)})));
   target.innerHTML="";
+  let hasResults=false;
   responses.forEach(response=>{
     if(response.status==="rejected") return;
     const {platform,data}=response.value;
@@ -238,64 +266,12 @@ async function selectSpot(spot) {
     const stationName=LINES[platform.line]?.stations[platform.station]||platform.station;
     group.innerHTML=`<h4>${escapeHtml(stationName)} · ${escapeHtml(platform.line)} · Platform ${escapeHtml(platform.platform||"All")}</h4>${trainRows(trains,platform.line)}`;
     target.append(group);
+    hasResults=true;
   });
-  if(!target.innerHTML) target.innerHTML=`<div class="empty-state">No arrivals found for the selected platforms.</div>`;
-}
-
-async function loadAdminStatus() {
-  const response=await fetch("/api/admin/status",{cache:"no-store"});
-  return response.json();
-}
-function platformEditorRows(platforms=[]) {
-  const list=platforms.length?platforms:[{line:"",station:"",platform:""}];
-  return list.map((item,index)=>`<div class="platform-edit-row" data-platform-row="${index}">${lineOptions(item.line)}${stationOptions(item.line,item.station)}<input class="platform-input" value="${escapeHtml(item.platform||"")}" placeholder="Platform" aria-label="Platform" /> <button class="remove-platform" type="button" aria-label="Remove platform">×</button></div>`).join("");
-}
-function lineOptions(selected="") {
-  return `<select class="platform-line" aria-label="Line">${Object.entries(LINES).map(([code,line])=>`<option value="${code}" ${code===selected?"selected":""}>${escapeHtml(line.name)} (${code})</option>`).join("")}</select>`;
-}
-function stationOptions(line="",selected="") {
-  const stations=line&&LINES[line]?LINES[line].stations:{};
-  return `<select class="platform-station" aria-label="Station">${Object.entries(stations).map(([code,name])=>`<option value="${code}" ${code===selected?"selected":""}>${escapeHtml(name)}</option>`).join("")}</select>`;
-}
-function renderSpotForm(spot=null) {
-  const form=document.querySelector("#spot-form");
-  form.innerHTML=`<label>Name<input name="name" value="${escapeHtml(spot?.name||"")}" required /></label><label>Area<input name="area" value="${escapeHtml(spot?.area||"")}" /></label><label>Region<select name="region"><option ${spot?.region==="Hong Kong"?"selected":""}>Hong Kong</option><option ${spot?.region==="Kowloon"?"selected":""}>Kowloon</option><option ${spot?.region==="New Territories"?"selected":""}>New Territories</option></select></label><label>Latitude<input name="latitude" type="number" step="0.000001" value="${spot?.latitude??""}" /></label><label>Longitude<input name="longitude" type="number" step="0.000001" value="${spot?.longitude??""}" /></label><label class="full">Description<textarea name="description">${escapeHtml(spot?.description||"")}</textarea></label><div class="platform-editor"><label>Platforms</label><div id="platform-editor">${platformEditorRows(spot?.platforms)}</div><button id="add-platform" class="secondary-button" type="button">+ Add platform</button></div><div class="spot-form-actions"><button class="primary-button" type="submit">${spot?"Save changes":"Add photo spot"}</button>${spot?'<button id="cancel-edit" class="secondary-button" type="button">Cancel edit</button>':""}</div>`;
-  form.dataset.id=spot?.id||"";
-  form.querySelectorAll(".remove-platform").forEach(button=>button.addEventListener("click",()=>{if(form.querySelectorAll(".platform-edit-row").length>1) button.closest(".platform-edit-row").remove();}));
-  form.querySelectorAll(".platform-line").forEach(select=>{
-    select.addEventListener("change",()=>{
-      const row=select.closest(".platform-edit-row");
-      const stationSelect=row.querySelector(".platform-station");
-      stationSelect.outerHTML=stationOptions(select.value);
-    });
-  });
-  form.querySelector("#add-platform").addEventListener("click",()=>{
-    const editor=form.querySelector("#platform-editor");
-    editor.insertAdjacentHTML("beforeend",`<div class="platform-edit-row">${lineOptions()}${stationOptions("TWL")}<input class="platform-input" placeholder="Platform" aria-label="Platform" /><button class="remove-platform" type="button" aria-label="Remove platform">×</button></div>`);
-    const row=editor.lastElementChild;
-    row.querySelector(".remove-platform").addEventListener("click",()=>row.remove());
-    row.querySelector(".platform-line").addEventListener("change",()=>row.querySelector(".platform-station").outerHTML=stationOptions(row.querySelector(".platform-line").value));
-  });
-  form.querySelector("#cancel-edit")?.addEventListener("click",()=>renderSpotForm());
-}
-async function refreshAdminSpots() {
-  const response=await fetch("/api/spots",{cache:"no-store"});
-  photoSpots=await response.json();
-  const container=document.querySelector("#admin-spots");
-  container.innerHTML=photoSpots.length?"":`<p>No photo spots yet.</p>`;
-  photoSpots.forEach(spot=>{
-    const row=document.createElement("div");
-    row.className="admin-spot-row";
-    row.innerHTML=`<div><strong>${escapeHtml(spot.name)}</strong><br><small>${escapeHtml(spot.region)} · ${spot.platforms.length} platform(s)</small></div><div><button class="edit" type="button">Edit</button> <button class="delete" type="button">Delete</button></div>`;
-    row.querySelector(".edit").addEventListener("click",()=>renderSpotForm(spot));
-    row.querySelector(".delete").addEventListener("click",async()=>{
-      if(!confirm(`Delete ${spot.name}?`)) return;
-      await fetch(`/api/spots/${encodeURIComponent(spot.id)}`,{method:"DELETE"});
-      await refreshAdminSpots();
-      await renderSpotHome();
-    });
-    container.append(row);
-  });
+  if(!hasResults) {
+    const failure=responses.find(response=>response.status==="rejected")?.reason;
+    target.innerHTML=`<div class="empty-state">${failure?`<strong>Schedule unavailable</strong><br>${escapeHtml(failure.message)}`:"No arrivals found for the selected platforms."}</div>`;
+  }
 }
 
 document.querySelectorAll(".mode-tab").forEach(tab=>tab.addEventListener("click",()=>showMode(tab.dataset.mode)));
@@ -305,45 +281,6 @@ refreshButton.addEventListener("click",()=>{
   else if(mode==="station"&&selectedStation) loadSelectedStation();
   else if(mode==="spot") renderSpotHome();
   setTimeout(()=>refreshButton.classList.remove("loading"),500);
-});
-
-const adminModal=document.querySelector("#admin-modal");
-document.querySelector("#admin-toggle").addEventListener("click",async()=>{
-  adminModal.hidden=false;
-  const status=await loadAdminStatus();
-  document.querySelector("#login-form").hidden=status.authenticated;
-  document.querySelector("#admin-panel").hidden=!status.authenticated;
-  if(status.authenticated){renderSpotForm();await refreshAdminSpots();}
-});
-document.querySelector("#admin-close").addEventListener("click",()=>adminModal.hidden=true);
-document.querySelector(".modal-backdrop").addEventListener("click",()=>adminModal.hidden=true);
-document.querySelector("#login-form").addEventListener("submit",async event=>{
-  event.preventDefault();
-  const password=document.querySelector("#admin-password").value;
-  const response=await fetch("/api/admin/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password})});
-  if(!response.ok){document.querySelector("#login-error").textContent="Incorrect password.";return;}
-  document.querySelector("#login-error").textContent="";
-  document.querySelector("#login-form").hidden=true;
-  document.querySelector("#admin-panel").hidden=false;
-  renderSpotForm();
-  await refreshAdminSpots();
-});
-document.querySelector("#logout-button").addEventListener("click",async()=>{
-  await fetch("/api/admin/logout",{method:"POST"});
-  document.querySelector("#login-form").hidden=false;
-  document.querySelector("#admin-panel").hidden=true;
-});
-document.querySelector("#spot-form").addEventListener("submit",async event=>{
-  event.preventDefault();
-  const form=event.currentTarget;
-  const data=new FormData(form);
-  const platforms=[...form.querySelectorAll(".platform-edit-row")].map(row=>({line:row.querySelector(".platform-line").value,station:row.querySelector(".platform-station").value,platform:row.querySelector(".platform-input").value.trim()})).filter(platform=>platform.line&&platform.station);
-  const body={id:form.dataset.id||undefined,name:data.get("name"),area:data.get("area"),region:data.get("region"),latitude:data.get("latitude"),longitude:data.get("longitude"),description:data.get("description"),platforms};
-  const response=await fetch("/api/spots",{method:form.dataset.id?"PUT":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
-  if(!response.ok){alert("Unable to save photo spot.");return;}
-  renderSpotForm();
-  await refreshAdminSpots();
-  await renderSpotHome();
 });
 
 let savedMode="line";

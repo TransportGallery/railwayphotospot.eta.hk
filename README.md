@@ -1,32 +1,38 @@
-# MTR Live Arrivals
+# Hong Kong Railway Live
 
-A simple live MTR arrival dashboard for Hong Kong using the government open-data API.
+A static MTR arrival dashboard for Hong Kong. GitHub Pages serves the site and each page refresh requests current data directly from the government API.
 
-## Run locally
+## GitHub Pages deployment
 
-```bash
-npm start
-```
+The workflow in `.github/workflows/pages.yml` deploys the `public/` directory to GitHub Pages on every push to `main`.
 
-Open `http://localhost:3000`.
+Enable Pages in **Settings → Pages**, selecting **GitHub Actions** as the build and deployment source. The repository must be public on GitHub Free; private-repository Pages requires an eligible paid plan.
 
-The Node.js server proxies `/api/schedule` requests to the Hong Kong government MTR schedule endpoint to avoid browser CORS restrictions.
+The browser calls the MTR API directly. If the API does not allow cross-origin browser requests (CORS), the live ETA features will need a separate server or proxy; GitHub Pages cannot run the Node.js API proxy.
 
 ## Features
 
 - Line journey mode: choose a line, then a direction, and view ETA at every station.
 - Station search mode: choose a line and station, then view UP and DOWN platform ETA.
 - Photo spot mode: list spots by region or use the interactive map.
-- Protected photo spot admin: add, edit and delete spots with multiple line/station/platform selections.
 
-## Admin setup
+## Updating photo spots
 
-Set `ADMIN_PASSWORD` as an environment variable on the server. Use a long, unique password (for example, 24+ random characters).
+Edit `public/data/photo-spots.json` in GitHub and commit the change. GitHub Actions will publish the updated list.
 
-Local development:
+Each entry uses this format:
 
-```bash
-ADMIN_PASSWORD='replace-with-a-long-random-password' npm start
+```json
+{
+  "id": "unique-id",
+  "name": "Photo spot name",
+  "region": "Kowloon",
+  "area": "Kowloon Bay",
+  "latitude": 22.32,
+  "longitude": 114.21,
+  "description": "",
+  "platforms": [
+    { "line": "KTL", "station": "KOB", "platform": "1" }
+  ]
+}
 ```
-
-Do not add the real password to this repository or to a committed `.env` file. On a host, set it in the hosting platform's environment settings.

@@ -22,6 +22,7 @@ let selectedStationLine = null;
 let selectedStation = null;
 let photoSpots = [];
 let selectedSpot = null;
+let spotGroupBy = "region";
 let leafletMap = null;
 let leafletMarkers = [];
 
@@ -156,7 +157,12 @@ async function renderSpotHome() {
     const response=await fetch("/api/spots",{cache:"no-store"});
     photoSpots=await response.json();
   } catch { photoSpots=[]; }
-  spotMode.innerHTML=`<div class="spot-layout"><aside class="spot-sidebar"><div class="panel"><h2 class="section-title">Photo spots</h2><div id="spot-list"></div></div></aside><div class="map" id="spot-map"></div></div>`;
+  spotMode.innerHTML=`<div class="spot-layout"><aside class="spot-sidebar"><div class="panel"><h2 class="section-title">Photo spots</h2><div class="direction-bar spot-grouping" aria-label="Group photo spots"><button class="direction-button ${spotGroupBy==="region"?"active":""}" data-spot-group="region" type="button">By region</button><button class="direction-button ${spotGroupBy==="line"?"active":""}" data-spot-group="line" type="button">By railway line</button></div><div id="spot-list"></div></div></aside><div class="map" id="spot-map"></div></div>`;
+  spotMode.querySelectorAll("[data-spot-group]").forEach(button=>button.addEventListener("click",()=>{
+    spotGroupBy=button.dataset.spotGroup;
+    spotMode.querySelectorAll("[data-spot-group]").forEach(option=>option.classList.toggle("active",option===button));
+    renderSpotList();
+  }));
   renderSpotList();
   renderSpotMap();
 }
@@ -165,18 +171,25 @@ function renderSpotList() {
   const regions=["Hong Kong","Kowloon","New Territories"];
   if(!photoSpots.length) { list.innerHTML=`<div class="empty-state">No photo spots added yet.</div>`; return; }
   list.innerHTML="";
-  regions.forEach(region=>{
-    const spots=photoSpots.filter(spot=>spot.region===region);
+  const groups=spotGroupBy==="region"
+    ? regions.map(region=>({key:region,label:region,spots:photoSpots.filter(spot=>spot.region===region)}))
+    : Object.entries(LINES).map(([code,line])=>({
+      key:code,
+      label:`${code} · ${line.name}`,
+      spots:photoSpots.filter(spot=>spot.platforms.some(platform=>platform.line===code))
+    }));
+  groups.forEach(group=>{
+    const spots=group.spots;
     if(!spots.length) return;
     const section=document.createElement("section");
     section.className="region-section";
-    section.innerHTML=`<h3>${escapeHtml(region)}</h3><div class="spot-grid"></div>`;
+    section.innerHTML=`<h3>${escapeHtml(group.label)}</h3><div class="spot-grid"></div>`;
     const grid=section.querySelector(".spot-grid");
     spots.forEach(spot=>{
       const card=document.createElement("button");
       card.type="button";
       card.className=`spot-card ${selectedSpot?.id===spot.id?"active":""}`;
-      card.innerHTML=`<strong>${escapeHtml(spot.name)}</strong><span>${escapeHtml(spot.area||region)} · ${spot.platforms.length} platform${spot.platforms.length===1?"":"s"}</span>`;
+      card.innerHTML=`<strong>${escapeHtml(spot.name)}</strong><span>${escapeHtml(spot.area||spot.region)} · ${spot.platforms.length} platform${spot.platforms.length===1?"":"s"}</span>`;
       card.addEventListener("click",()=>selectSpot(spot));
       grid.append(card);
     });

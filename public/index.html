@@ -19,11 +19,17 @@
             <h1>Hong Kong Railway Live</h1>
           </div>
         </div>
-        <button id="refresh-button" class="icon-button" type="button" aria-label="Refresh arrivals" title="Refresh">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M20 11a8.1 8.1 0 0 0-15.5-2M4 4v5h5M4 13a8.1 8.1 0 0 0 15.5 2M20 20v-5h-5" />
-          </svg>
-        </button>
+        <div class="top-actions">
+          <div class="eta-mode-control">
+            <span>ETA</span>
+            <button id="eta-mode-button" type="button" aria-pressed="false" aria-label="Switch ETA display to clock time">min</button>
+          </div>
+          <button id="refresh-button" class="icon-button" type="button" aria-label="Refresh arrivals" title="Refresh">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20 11a8.1 8.1 0 0 0-15.5-2M4 4v5h5M4 13a8.1 8.1 0 0 0 15.5 2M20 20v-5h-5" />
+            </svg>
+          </button>
+        </div>
       </header>
 
       <main>

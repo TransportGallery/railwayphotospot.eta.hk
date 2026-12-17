@@ -15,7 +15,9 @@ const lineMode = document.querySelector("#line-mode");
 const stationMode = document.querySelector("#station-mode");
 const spotMode = document.querySelector("#spot-mode");
 const refreshButton = document.querySelector("#refresh-button");
+const etaModeButton = document.querySelector("#eta-mode-button");
 let mode = "line";
+let etaDisplayMode = "minutes";
 let selectedLine = null;
 let selectedDirection = "UP";
 let selectedStationLine = null;
@@ -37,6 +39,26 @@ function minutesUntil(dateText) {
   if (!match) return null;
   const target = new Date(+match[1],+match[2]-1,+match[3],+match[4],+match[5],+match[6]);
   return Math.max(0,Math.ceil((target-new Date())/60000));
+}
+function formatClockTime(dateText) {
+  const match = dateText && dateText.match(/(?:T|\s)(\d{2}):(\d{2})/);
+  return match ? `${match[1]}:${match[2]}` : "—";
+}
+function updateEtaModeButton() {
+  const showingClock = etaDisplayMode === "clock";
+  etaModeButton.textContent = showingClock ? "HH:mm" : "min";
+  etaModeButton.setAttribute("aria-pressed",String(showingClock));
+  etaModeButton.setAttribute("aria-label",`Switch ETA display to ${showingClock ? "countdown minutes" : "clock time"}`);
+  document.querySelectorAll(".train-row").forEach(row=>{
+    const minutes = row.dataset.minutes === "" ? null : Number(row.dataset.minutes);
+    const value = showingClock ? formatClockTime(row.dataset.time) :
+      minutes == null ? "Scheduled" : minutes === 0 ? "Arriving" : String(minutes);
+    const unit = showingClock ? "scheduled time" :
+      minutes == null ? "see timetable" : minutes === 0 ? "at platform" : "minutes";
+    row.querySelector(".eta strong").textContent=value;
+    row.querySelector(".eta-unit").textContent=unit;
+    row.querySelector(".eta").classList.toggle("imminent",!showingClock && minutes===0);
+  });
 }
 function loadingMarkup(text="Getting the latest schedule") {
   return `<div class="loading-state"><div class="spinner"></div><p>${text}</p></div>`;
@@ -82,8 +104,10 @@ function trainRows(trains,line) {
   if(!trains.length) return `<div class="empty-state">No scheduled arrivals</div>`;
   return `<div class="train-list">${trains.map(train=>{
     const minutes=train.minutes;
-    const eta=minutes==null?"Scheduled":minutes===0?"Arriving":String(minutes);
-    return `<article class="train-row"><div class="line-badge" style="--line-color:${LINES[line]?.color||"#777"}">${escapeHtml(line)}</div><div class="destination"><strong>${escapeHtml(train.dest||"Unknown destination")}</strong><span>${escapeHtml(train.route?`Via ${train.route}`:"Direct service")}</span></div><div class="platform">Platform <strong>${escapeHtml(train.plat||"—")}</strong></div><div class="eta ${minutes===0?"imminent":""}"><strong>${escapeHtml(eta)}</strong><span class="eta-unit">${minutes==null?"see timetable":minutes===0?"at platform":"minutes"}</span></div></article>`;
+    const showingClock=etaDisplayMode==="clock";
+    const eta=showingClock?formatClockTime(train.time):minutes==null?"Scheduled":minutes===0?"Arriving":String(minutes);
+    const unit=showingClock?"scheduled time":minutes==null?"see timetable":minutes===0?"at platform":"minutes";
+    return `<article class="train-row" data-time="${escapeHtml(train.time||"")}" data-minutes="${minutes==null?"":minutes}"><div class="line-badge" style="--line-color:${LINES[line]?.color||"#777"}">${escapeHtml(line)}</div><div class="destination"><strong>${escapeHtml(train.dest||"Unknown destination")}</strong><span>${escapeHtml(train.route?`Via ${train.route}`:"Direct service")}</span></div><div class="platform">Platform <strong>${escapeHtml(train.plat||"—")}</strong></div><div class="eta ${!showingClock&&minutes===0?"imminent":""}"><strong>${escapeHtml(eta)}</strong><span class="eta-unit">${unit}</span></div></article>`;
   }).join("")}</div>`;
 }
 
@@ -275,6 +299,11 @@ async function selectSpot(spot) {
 }
 
 document.querySelectorAll(".mode-tab").forEach(tab=>tab.addEventListener("click",()=>showMode(tab.dataset.mode)));
+etaModeButton.addEventListener("click",()=>{
+  etaDisplayMode=etaDisplayMode==="minutes"?"clock":"minutes";
+  try { localStorage.setItem("eta-display-mode",etaDisplayMode); } catch {}
+  updateEtaModeButton();
+});
 refreshButton.addEventListener("click",()=>{
   refreshButton.classList.add("loading");
   if(mode==="line"&&selectedLine) loadLineStations();
@@ -285,4 +314,6 @@ refreshButton.addEventListener("click",()=>{
 
 let savedMode="line";
 try { savedMode=localStorage.getItem("mtr-mode")||"line"; } catch {}
+try { etaDisplayMode=localStorage.getItem("eta-display-mode")==="clock"?"clock":"minutes"; } catch {}
+updateEtaModeButton();
 showMode(savedMode);

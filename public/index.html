@@ -20,9 +20,12 @@
           </div>
         </div>
         <div class="top-actions">
-          <div class="eta-mode-control">
+          <div class="eta-mode-switch">
             <span>ETA</span>
-            <button id="eta-mode-button" type="button" aria-pressed="false" aria-label="Switch ETA display to clock time">min</button>
+            <div class="eta-mode-control" role="group" aria-label="ETA display format">
+              <button data-eta-mode="minutes" type="button" aria-pressed="true">min</button>
+              <button data-eta-mode="clock" type="button" aria-pressed="false">HH:mm</button>
+            </div>
           </div>
           <button id="refresh-button" class="icon-button" type="button" aria-label="Refresh arrivals" title="Refresh">
             <svg viewBox="0 0 24 24" aria-hidden="true">

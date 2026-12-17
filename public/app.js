@@ -15,7 +15,7 @@ const lineMode = document.querySelector("#line-mode");
 const stationMode = document.querySelector("#station-mode");
 const spotMode = document.querySelector("#spot-mode");
 const refreshButton = document.querySelector("#refresh-button");
-const etaModeButton = document.querySelector("#eta-mode-button");
+const etaModeButtons = document.querySelectorAll("[data-eta-mode]");
 let mode = "line";
 let etaDisplayMode = "minutes";
 let selectedLine = null;
@@ -44,11 +44,13 @@ function formatClockTime(dateText) {
   const match = dateText && dateText.match(/(?:T|\s)(\d{2}):(\d{2})/);
   return match ? `${match[1]}:${match[2]}` : "—";
 }
-function updateEtaModeButton() {
+function updateEtaModeControl() {
   const showingClock = etaDisplayMode === "clock";
-  etaModeButton.textContent = showingClock ? "HH:mm" : "min";
-  etaModeButton.setAttribute("aria-pressed",String(showingClock));
-  etaModeButton.setAttribute("aria-label",`Switch ETA display to ${showingClock ? "countdown minutes" : "clock time"}`);
+  etaModeButtons.forEach(button=>{
+    const active=button.dataset.etaMode===etaDisplayMode;
+    button.classList.toggle("active",active);
+    button.setAttribute("aria-pressed",String(active));
+  });
   document.querySelectorAll(".train-row").forEach(row=>{
     const minutes = row.dataset.minutes === "" ? null : Number(row.dataset.minutes);
     const value = showingClock ? formatClockTime(row.dataset.time) :
@@ -299,11 +301,11 @@ async function selectSpot(spot) {
 }
 
 document.querySelectorAll(".mode-tab").forEach(tab=>tab.addEventListener("click",()=>showMode(tab.dataset.mode)));
-etaModeButton.addEventListener("click",()=>{
-  etaDisplayMode=etaDisplayMode==="minutes"?"clock":"minutes";
+etaModeButtons.forEach(button=>button.addEventListener("click",()=>{
+  etaDisplayMode=button.dataset.etaMode;
   try { localStorage.setItem("eta-display-mode",etaDisplayMode); } catch {}
-  updateEtaModeButton();
-});
+  updateEtaModeControl();
+}));
 refreshButton.addEventListener("click",()=>{
   refreshButton.classList.add("loading");
   if(mode==="line"&&selectedLine) loadLineStations();
@@ -315,5 +317,5 @@ refreshButton.addEventListener("click",()=>{
 let savedMode="line";
 try { savedMode=localStorage.getItem("mtr-mode")||"line"; } catch {}
 try { etaDisplayMode=localStorage.getItem("eta-display-mode")==="clock"?"clock":"minutes"; } catch {}
-updateEtaModeButton();
+updateEtaModeControl();
 showMode(savedMode);

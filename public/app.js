@@ -109,7 +109,8 @@ function trainRows(trains,line) {
     const showingClock=etaDisplayMode==="clock";
     const eta=showingClock?formatClockTime(train.time):minutes==null?"Scheduled":minutes===0?"Arriving":String(minutes);
     const unit=showingClock?"scheduled time":minutes==null?"see timetable":minutes===0?"at platform":"minutes";
-    return `<article class="train-row" data-time="${escapeHtml(train.time||"")}" data-minutes="${minutes==null?"":minutes}"><div class="line-badge" style="--line-color:${LINES[line]?.color||"#777"}">${escapeHtml(line)}</div><div class="destination"><strong>${escapeHtml(train.dest||"Unknown destination")}</strong><span>${escapeHtml(train.route?`Via ${train.route}`:"Direct service")}</span></div><div class="platform">Platform <strong>${escapeHtml(train.plat||"—")}</strong></div><div class="eta ${!showingClock&&minutes===0?"imminent":""}"><strong>${escapeHtml(eta)}</strong><span class="eta-unit">${unit}</span></div></article>`;
+    const destination=LINES[line]?.stations[train.dest]||train.dest||"Unknown destination";
+    return `<article class="train-row" data-time="${escapeHtml(train.time||"")}" data-minutes="${minutes==null?"":minutes}"><div class="line-badge" style="--line-color:${LINES[line]?.color||"#777"}">${escapeHtml(line)}</div><div class="destination"><strong>${escapeHtml(destination)}</strong><span>${escapeHtml(train.route?`Via ${train.route}`:"Direct service")}</span></div><div class="platform">Platform <strong>${escapeHtml(train.plat||"—")}</strong></div><div class="eta ${!showingClock&&minutes===0?"imminent":""}"><strong>${escapeHtml(eta)}</strong><span class="eta-unit">${unit}</span></div></article>`;
   }).join("")}</div>`;
 }
 
